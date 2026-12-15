@@ -1,0 +1,34 @@
+do $$ declare o uuid; o2 uuid; j uuid; t uuid; s text:='__PATCHIE_TEST_'||gen_random_uuid()::text; b record; begin
+begin
+perform set_config('request.jwt.claims','{"email":"nick.dang294@gmail.com","role":"authenticated"}',true);
+insert into public.patchie_inventory_items(sku,item_name,item_category,opening_stock,safety_buffer) values(s,'TEST','patch',10,2);
+perform public.patchie_os_stock_in(s,3,s||':receive','test'); perform public.patchie_os_stock_in(s,3,s||':receive','test');
+perform public.patchie_os_save_bom(s||':design',jsonb_build_array(jsonb_build_object('sku',s,'qty',2)));
+o:=public.patchie_os_create_order('other',s,jsonb_build_array(jsonb_build_object('sku',s,'qty',4)),'test');
+select * into b from public.patchie_os_balances() where sku=s;
+assert b.on_hand=13 and b.reserved=0 and b.available=11,'draft/receive';
+perform public.patchie_os_transition(o,'confirmed');
+perform public.patchie_os_transition(o,'confirmed');
+select * into b from public.patchie_os_balances() where sku=s;
+assert b.on_hand=13 and b.reserved=4 and b.available=7,'confirm';
+o2:=public.patchie_os_create_order('other',s||'2',jsonb_build_array(jsonb_build_object('sku',s,'qty',8)),'test');
+begin perform public.patchie_os_transition(o2,'confirmed'); raise exception 'test failure insufficient accepted' using errcode='XX001'; exception when raise_exception then if sqlerrm not like 'Insufficient stock%' then raise; end if; end;
+perform public.patchie_os_transition(o,'shipped');
+select * into b from public.patchie_os_balances() where sku=s;
+assert b.on_hand=9 and b.reserved=0,'ship';
+perform public.patchie_os_return(o,s,2,s||':return','inspected usable'); perform public.patchie_os_return(o,s,2,s||':return','inspected usable');
+select * into b from public.patchie_os_balances() where sku=s;
+assert b.on_hand=11 and b.reserved=0,'return';
+perform public.patchie_os_transition(o2,'confirmed'); perform public.patchie_os_transition(o2,'cancelled');
+select * into b from public.patchie_os_balances() where sku=s;
+assert b.on_hand=11 and b.reserved=0,'cancel';
+insert into public.patchie_os_templates(name,kind,reference_url) values('test','patch','https://example.com') returning id into t;
+insert into public.patchie_os_jobs(kind,input_url,template_id,prompt) values('patch','https://example.com',t,'test') returning id into j;
+perform public.patchie_os_job_transition(j,'running'); perform public.patchie_os_job_transition(j,'review','https://example.com','QA passed'); perform public.patchie_os_job_transition(j,'approved'); perform public.patchie_os_job_transition(j,'done');
+assert (select status from public.patchie_os_jobs where id=j)='done','job';
+perform set_config('request.jwt.claims','{"email":"not-admin@example.com","role":"authenticated"}',true);
+assert not exists(select 1 from public.patchie_os_balances()),'nonadmin balances';
+begin perform public.patchie_os_stock_in(s,3,s||':no','test'); raise exception 'test failed guard' using errcode='XX001'; exception when raise_exception then if sqlerrm<>'Forbidden' then raise; end if; end;
+raise exception using errcode='P0002',message='intentional rollback';
+exception when sqlstate 'P0002' then if sqlerrm<>'intentional rollback' then raise; end if; end;
+end $$; select 'PASS: receipt idempotency, draft, reserve, buffer, ship, return, cancel, BOM, job lifecycle, non-admin; test writes rolled back' as result;
