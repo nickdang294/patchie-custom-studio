@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {usePathname,useSearchParams} from 'next/navigation';
 const groups=[
- ['BÁN HÀNG',[['Đơn hàng website','/admin?tab=requests'],['Tồn kho & đơn hàng','/admin/patchie-os']]],
+ ['BÁN HÀNG',[['Đơn hàng website','/admin?tab=requests'],['Tồn kho & đơn hàng','/admin/patchie-os'],['Thư viện ảnh','/admin/patchie-os/assets']]],
  ['SẢN PHẨM',[['Sản phẩm base','/admin?tab=products'],['Thư viện patch','/admin?tab=patches'],['Import patch','/admin/import'],['Mẫu phối sẵn','/admin/product-designs']]],
  ['CỬA HÀNG',[['Best-seller tháng này','/admin/bestsellers'],['Bộ sưu tập patch','/admin/market'],['Góc phối xinh','/admin/gallery'],['Nhóm nội dung','/admin/content-groups']]],
  ['THIẾT LẬP',[['Thương hiệu & nội dung','/admin?tab=brand'],['Chia sẻ link','/admin/social-sharing'],['Website & Christmas','/admin?tab=settings'],['Quy tắc gợi ý','/admin/recommendations']]]
