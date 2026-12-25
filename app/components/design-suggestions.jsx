@@ -1,6 +1,17 @@
 'use client';
 import {useEffect,useRef} from 'react';
 
+function DesignThumbnail({design}){
+  if(design.preview){
+    const preview=design.preview;
+    return <span className="product-design-image" style={{containerType:'size'}}><span style={{position:'relative',display:'block',width:'min(100cqw, 100cqh)',height:'min(100cqw, 100cqh)'}}>
+      <img key={preview.base_image_url} data-thumbnail-src={preview.base_image_url} alt="" decoding="async" fetchPriority="low" style={{position:'absolute',inset:0,width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',objectFit:'contain',pointerEvents:'none'}}/>
+      {preview.items.map((item,i)=><img key={item.patch_id+'-'+i+'-'+item.image_url} data-thumbnail-src={item.image_url} alt="" decoding="async" fetchPriority="low" style={{position:'absolute',left:(item.x*100)+'%',top:(item.y*100)+'%',width:(item.width*100)+'%',height:(item.height*100)+'%',maxWidth:'none',maxHeight:'none',objectFit:'fill',transform:'translate(-50%,-50%) rotate('+item.rotation+'deg)',pointerEvents:'none'}}/>)}
+    </span></span>;
+  }
+  return <span className="product-design-image">{design.thumbnail_url?<img key={design.thumbnail_url} data-thumbnail-src={design.thumbnail_url} alt="" loading="lazy" decoding="async" fetchPriority="low"/>:<span>Chưa có ảnh</span>}</span>;
+}
+
 function DesignCards({designs,loading,onPreview,active=true}){
   const strip=useRef(null);
   useEffect(()=>{
@@ -16,7 +27,7 @@ function DesignCards({designs,loading,onPreview,active=true}){
     images.forEach(img=>observer.observe(img));
     return()=>observer.disconnect();
   },[designs,active]);
-  return <div ref={strip} className="product-design-strip">{designs.map(design=><button type="button" key={design.id} className="product-design-card" disabled={loading} onClick={()=>onPreview(design)}><span className="product-design-image"><img key={design.thumbnail_url} data-thumbnail-src={design.thumbnail_url} alt="" loading="lazy" decoding="async" fetchPriority="low"/></span><b className="design-card-name" title={design.name}><i aria-hidden="true">✦</i><span>{design.name}</span></b></button>)}</div>;
+  return <div ref={strip} className="product-design-strip">{designs.map(design=><button type="button" key={design.id} className="product-design-card" disabled={loading} onClick={()=>onPreview(design)}><DesignThumbnail design={design}/><b className="design-card-name" title={design.name}><i aria-hidden="true">✦</i><span>{design.name}</span></b></button>)}</div>;
 }
 
 export default function DesignSuggestions({mobile=false,active=true,loading,error,designs,onPreview,onRefresh,canRefresh}){
@@ -31,3 +42,4 @@ export default function DesignSuggestions({mobile=false,active=true,loading,erro
     <button type="button" className="mobile-more-suggestions product-design-refresh" disabled={!canRefresh} onClick={onRefresh}>{loading?'Đang tìm mẫu phối…':error?'Thử lại gợi ý mẫu phối':'✦ Gợi ý thêm mẫu phối'}</button>
   </section>;
 }
+
