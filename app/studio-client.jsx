@@ -368,7 +368,8 @@ export default function Home({
     desktopPatchSentinel = useRef(null),
     suggestionAutoScrollUsed = useRef(false),
     suggestionAutoScrollSuppressed = useRef(false),
-    suggestionTouchStart = useRef(null);
+    suggestionTouchStart = useRef(null),
+    pendingSuggestionPatch = useRef(null);
   const [stageZoom, setStageZoom] = useStageZoom(stage);
   useEffect(() => {
     const suppressAutoScroll = () => {
@@ -452,6 +453,7 @@ export default function Home({
       rotation: Number(item.rotation) || 0
     })));
     setActiveView(design.placements.some(item => item.view === 'front') ? 'front' : design.placements[0]?.view || 'front');
+    pendingSuggestionPatch.current = null;
     setMobilePatchMode('browse');
     setSelectedProductDesign(null);
     setFlowDone(false);
@@ -514,7 +516,8 @@ export default function Home({
   const refreshProductDesigns = () => suggestions.refreshDesigns({
     force: true
   });
-  const hasMobileSuggestionContext = (placed.length > 0);
+  const hasMobileSuggestionContext = placed.length > 0 && productDesigns.length > 0;
+  const visibleMobilePatchMode = hasMobileSuggestionContext ? mobilePatchMode : 'browse';
   const viewImages = product?.view_images || {};
   const imageForView = id => viewImages[id] || viewImages.front || product?.image_url || defaultProduct.image_url;
   const activeImage = imageForView(activeView);
@@ -609,11 +612,13 @@ export default function Home({
       patch_id: String(p.id),
       group: patchGroup(p)
     });
-    if (!placed.length) {
-      setMobilePatchMode('suggestions');
-      trackEvent('Design Suggestions Shown', {
-        anchor_patch_id: String(p.id)
-      });
+    if (window.matchMedia('(max-width: 700px)').matches) {
+      // Stay in the patch browser until the exact new selection has resolved.
+      pendingSuggestionPatch.current = {
+        productId, patchId: String(p.id),
+        signature: [...new Set([...placed.map(item => String(item.patchId)), String(p.id)])].sort().join(',')
+      };
+      setMobilePatchMode('browse');
     }
   };
   const patchSizePercent = (p, view = activeView, base = product) => {
@@ -751,7 +756,21 @@ export default function Home({
     if (!hasMobileSuggestionContext && mobilePatchMode === 'suggestions') setMobilePatchMode('browse');
   }, [hasMobileSuggestionContext, mobilePatchMode]);
   useEffect(() => {
-    if (!draftReady || hasIncoming || !hasMobileSuggestionContext || !window.matchMedia('(max-width: 700px)').matches) return;
+    const pending = pendingSuggestionPatch.current;
+    if (!pending) return;
+    if (pending.productId !== productId || pending.signature !== suggestions.signature || pending.patchId !== suggestions.anchorPatchId) {
+      pendingSuggestionPatch.current = null;
+      return;
+    }
+    if (!suggestions.resolved || !draftReady || hasIncoming) return;
+    pendingSuggestionPatch.current = null;
+    if (window.matchMedia('(max-width: 700px)').matches && hasMobileSuggestionContext) {
+      setMobilePatchMode('suggestions');
+      trackEvent('Design Suggestions Shown', {anchor_patch_id: pending.patchId});
+    }
+  }, [productId, placed.length, suggestions.signature, suggestions.anchorPatchId, suggestions.resolved, hasMobileSuggestionContext, draftReady, hasIncoming]);
+  useEffect(() => {
+    if (!draftReady || hasIncoming || !hasMobileSuggestionContext || visibleMobilePatchMode !== 'suggestions' || !window.matchMedia('(max-width: 700px)').matches) return;
     if (suggestionAutoScrollSuppressed.current) return;
     const timer = window.setTimeout(() => {
       if (suggestionAutoScrollSuppressed.current) return;
@@ -765,7 +784,7 @@ export default function Home({
       }
     }, 80);
     return () => clearTimeout(timer);
-  }, [draftReady, hasIncoming, hasMobileSuggestionContext, placed.length]);
+  }, [draftReady, hasIncoming, hasMobileSuggestionContext, visibleMobilePatchMode]);
   if (!catalogReady) return <StudioContainer embedded={embedded} className={`shell ${christmasThemeEnabled ? 'theme-christmas' : ''}`} style={{
     '--patchie-font': brand.fontFamily
   }}>{!embedded && <StudioHeader brand={brand} />}<LoadingAnimation /><StudioFooter /></StudioContainer>;
@@ -970,6 +989,8 @@ export default function Home({
     chooseSmartPosition(smartPositionEnabled !== true);
   }
   function selectPatchMode(nextMode) {
+    pendingSuggestionPatch.current = null;
+    if (nextMode === 'suggestions' && !hasMobileSuggestionContext) return;
     if (nextMode !== mobilePatchMode) trackEvent('Patch Mode Selected', {
       mode: nextMode
     });
@@ -1043,6 +1064,8 @@ export default function Home({
     setSelectedUid('');
   }
   function changeProduct(id, opts = {}) {
+    pendingSuggestionPatch.current = null;
+    setMobilePatchMode('browse');
     const next = catalog.products.find(p => p.id === id);
     const keepCustom = opts.keepCustom && next && productBaseKey(next) === selectedBaseKey;
     const compatibleCustom = keepCustom ? placed.filter(x => patchFitsBase(catalog.patches.find(p => p.id === x.patchId), next)) : [];
@@ -1537,17 +1560,17 @@ export default function Home({
     <div className="workspace"><aside className="panel picker"><div className="panel-title"><div><small>{brand.step1Label}</small><h2>{brand.step1Title}</h2></div><span className="counter">{placed.length}/12</span></div><BaseConfig selectedBaseKey={selectedBaseKey} setProductSheetGroup={setProductSheetGroup} product={product} money={money} productThumb={productThumb} setSelectSheet={setSelectSheet} colorVariants={colorVariants} productId={productId} changeProductColor={changeProductColor} sizes={sizes} size={size} setSize={setSize} sizeGuide={sizeGuide} /><p className="muted">Kích thước patch hiển thị theo số cm shop nhập trong admin.</p><PatchGroupSelect activePatchGroup={activePatchGroup} patchGroupOptions={patchGroupOptions} setSelectSheet={setSelectSheet} /><div className="patch-grid">{visiblePatches.length === 0 && <div className="patch-empty-state"><span aria-hidden="true">✦</span><b>{catalog.patches.length === 0 ? 'Tủ patch đang trống' : hasPatchSizeLimits ? 'Chưa có patch phù hợp kích thước' : 'Chưa có patch khả dụng trong nhóm này'}</b><small>{catalog.patches.length === 0 ? 'Shop sẽ cập nhật thêm patch sớm nha.' : 'Thử chọn nhóm khác hoặc quay lại sau nhé.'}</small></div>}{loadedPatchCards.map(p => {
             const comingSoon = patchIsComingSoon(p);
             return <button key={p.id} className={`patch-card ${chosen === p.id ? 'picked' : ''} ${comingSoon ? 'is-coming-soon' : ''}`} onClick={() => choosePatch(p)} disabled={comingSoon} aria-disabled={comingSoon}><span className="patch-img"><img src={p.thumbnail_url || p.image_url} alt={p.name} loading="lazy" decoding="async" fetchPriority="low" />{comingSoon && <em className="coming-soon-tag">COMING SOON</em>}</span>{quotePatch === p.id && p.quote && <span className="patch-bubble">{p.quote}</span>}<b>{p.name}</b> <strong className="price-tag">{patchDisplayPrice(p)}</strong></button>;
-          })}{loadedPatchCards.length < visiblePatches.length && <div ref={desktopPatchSentinel} className="patch-list-sentinel" aria-hidden="true" />}</div>{(placed.length > 0) && <div className="desktop-design-suggestions"><DesignSuggestions loading={designSuggestionsLoading} error={designError} designs={productDesigns} onPreview={openProductDesignPreview} onRefresh={refreshProductDesigns} canRefresh={canRefreshProductDesigns} /></div>}<div className="tip"><span>✦</span><p>Chạm vào patch để thêm ngay. Mỗi vị trí sẽ được lưu theo mặt riêng.</p></div></aside>
-      <section className="preview-col"><div className="preview-head"><div><h2>{flowDone ? 'Xem lại mockup' : viewName(activeView)}</h2></div><div className="editor-actions"><button onClick={confirmUndo} disabled={!history.length}>↶ Hoàn tác</button><button onClick={clearView}>Xóa mặt này</button></div></div><div className={`mobile-patch-dock ${mobilePatchMode === 'suggestions' ? 'is-suggestions' : ''} ${hasMobileSuggestionContext ? 'has-suggestion-tabs' : ''}`}><small className="mobile-dock-kicker">{mobilePatchMode === 'suggestions' ? 'DESIGN GỢI Ý' : brand.step1Mobile}</small>{hasMobileSuggestionContext && <div className="mobile-suggestion-tabs"><button type="button" className={mobilePatchMode === 'suggestions' ? 'active' : ''} onClick={() => selectPatchMode('suggestions')}>Design Gợi Ý</button><button type="button" className={mobilePatchMode === 'browse' ? 'active' : ''} onClick={() => selectPatchMode('browse')}>Tự Phối</button></div>}<div className="mobile-dock-panels">
-        <div className={`mobile-dock-panel mobile-dock-browse ${mobilePatchMode === 'browse' ? 'is-active' : ''}`} aria-hidden={mobilePatchMode !== 'browse'} inert={mobilePatchMode !== 'browse'}>
+          })}{loadedPatchCards.length < visiblePatches.length && <div ref={desktopPatchSentinel} className="patch-list-sentinel" aria-hidden="true" />}</div>{hasMobileSuggestionContext && <div className="desktop-design-suggestions"><DesignSuggestions loading={designSuggestionsLoading} error={designError} designs={productDesigns} onPreview={openProductDesignPreview} onRefresh={refreshProductDesigns} canRefresh={canRefreshProductDesigns} /></div>}<div className="tip"><span>✦</span><p>Chạm vào patch để thêm ngay. Mỗi vị trí sẽ được lưu theo mặt riêng.</p></div></aside>
+      <section className="preview-col"><div className="preview-head"><div><h2>{flowDone ? 'Xem lại mockup' : viewName(activeView)}</h2></div><div className="editor-actions"><button onClick={confirmUndo} disabled={!history.length}>↶ Hoàn tác</button><button onClick={clearView}>Xóa mặt này</button></div></div><div className={`mobile-patch-dock ${visibleMobilePatchMode === 'suggestions' ? 'is-suggestions' : ''} ${hasMobileSuggestionContext ? 'has-suggestion-tabs' : ''}`}><small className="mobile-dock-kicker">{visibleMobilePatchMode === 'suggestions' ? 'DESIGN GỢI Ý' : brand.step1Mobile}</small>{hasMobileSuggestionContext && <div className="mobile-suggestion-tabs"><button type="button" className={visibleMobilePatchMode === 'suggestions' ? 'active' : ''} onClick={() => selectPatchMode('suggestions')}>Design Gợi Ý</button><button type="button" className={visibleMobilePatchMode === 'browse' ? 'active' : ''} onClick={() => selectPatchMode('browse')}>Tự Phối</button></div>}<div className="mobile-dock-panels">
+        <div className={`mobile-dock-panel mobile-dock-browse ${visibleMobilePatchMode === 'browse' ? 'is-active' : ''}`} aria-hidden={visibleMobilePatchMode !== 'browse'} inert={visibleMobilePatchMode !== 'browse'}>
           <PatchGroupSelect activePatchGroup={activePatchGroup} patchGroupOptions={patchGroupOptions} setSelectSheet={setSelectSheet} />
           <div className="mobile-patch-strip" onScroll={loadMorePatchCardsOnScroll}>{visiblePatches.length === 0 && <div className="patch-empty-state"><span aria-hidden="true">✦</span><b>{catalog.patches.length === 0 ? 'Tủ patch đang trống' : hasPatchSizeLimits ? 'Chưa có patch phù hợp kích thước' : 'Chưa có patch khả dụng trong nhóm này'}</b><small>{catalog.patches.length === 0 ? 'Shop sẽ cập nhật thêm patch sớm nha.' : 'Thử chọn nhóm khác hoặc quay lại sau nhé.'}</small></div>}{loadedPatchCards.map(p => {
                   const comingSoon = patchIsComingSoon(p);
                   return <button key={p.id} className={`patch-card ${chosen === p.id ? 'picked' : ''} ${comingSoon ? 'is-coming-soon' : ''}`} onClick={() => choosePatch(p)} disabled={comingSoon} aria-disabled={comingSoon}><span className="patch-img"><img src={p.thumbnail_url || p.image_url} alt={p.name} loading="lazy" decoding="async" fetchPriority="low" />{comingSoon && <em className="coming-soon-tag">COMING SOON</em>}</span>{quotePatch === p.id && p.quote && <span className="patch-bubble">{p.quote}</span>}<b>{p.name}</b> <strong className="price-tag">{patchDisplayPrice(p)}</strong></button>;
                 })}</div>
         </div>
-        <div className={`mobile-dock-panel mobile-dock-design ${mobilePatchMode === 'suggestions' ? 'is-active' : ''}`} aria-hidden={mobilePatchMode !== 'suggestions'} inert={mobilePatchMode !== 'suggestions'}>
-          {hasMobileSuggestionContext && <DesignSuggestions mobile active={mobilePatchMode === 'suggestions'} loading={designSuggestionsLoading} error={designError} designs={productDesigns} onPreview={openProductDesignPreview} onRefresh={refreshProductDesigns} canRefresh={canRefreshProductDesigns} />}
+        <div className={`mobile-dock-panel mobile-dock-design ${visibleMobilePatchMode === 'suggestions' ? 'is-active' : ''}`} aria-hidden={visibleMobilePatchMode !== 'suggestions'} inert={visibleMobilePatchMode !== 'suggestions'}>
+          {hasMobileSuggestionContext && <DesignSuggestions mobile active={visibleMobilePatchMode === 'suggestions'} loading={designSuggestionsLoading} error={designError} designs={productDesigns} onPreview={openProductDesignPreview} onRefresh={refreshProductDesigns} canRefresh={canRefreshProductDesigns} />}
         </div>
       </div></div><div className="view-tabs guided-tabs">{activeViews.map((v, i) => <button key={v.id} className={`${activeView === v.id ? 'active' : ''} ${i < stepIndex || flowDone ? 'done' : ''} ${v.id.includes('sleeve') ? 'sleeve-tab' : ''}`} onClick={() => jumpView(v.id)}><span>{i + 1}</span>{v.short}<small>{placed.filter(x => (x.view || 'front') === v.id).length}</small></button>)}</div><div className="preview-card"><div className={`stage product-${product?.product_type || "shirt"} ${stageZoom.scale > 1 ? "is-zoomed" : ""}`} ref={stage} data-product-id={productId} onPointerDown={startPan} onPointerMove={moveStage} onPointerUp={endStage} onPointerLeave={endStage} onTouchStart={startPinch} onTouchMove={movePinch} onTouchEnd={endPinch} onTouchCancel={endPinch}>{(displayedImage !== activeImage || mockupError) && <div className="mockup-load-status" role="status"><span>{mockupError ? 'Chưa tải được ảnh màu này' : 'Đang tải mockup…'}</span>{mockupError && <button type="button" onClick={() => setImageRetry(n => n + 1)}>Thử lại</button>}</div>}<div className="stage-zoom-viewport" style={{
               pointerEvents: displayedImage !== activeImage ? 'none' : undefined

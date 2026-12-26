@@ -30,7 +30,7 @@ test('three native matches need no fallback',()=>{
 });
 test('unrelated native filler cannot block real matches, duplicate component combos do not inflate',()=>{
   const out=get([d('native',target,two('p1')),d('dup',source,two('p1'),100),d('alt1',source,two('p2')),d('alt2',third,two('p3')),...patches.slice(4,14).map((p,i)=>d('filler'+i,target,[placement(p.id)]))]);
-  assert.equal(out.length,9);assert.equal(out.filter(x=>x.match_count).length,3);assert.ok(out.slice(0,3).every(x=>x.match_count===1));assert.ok(!out.some(x=>x.id==='dup'));
+  assert.equal(out.length,3);assert.equal(out.filter(x=>x.match_count).length,3);assert.ok(out.slice(0,3).every(x=>x.match_count===1));assert.ok(!out.some(x=>x.id==='dup'));
 });
 test('reject wrong model, unknown photo, scale mismatch, card window, oversize, overlap and unavailable components',()=>{
   const wrong={...source,id:'wrong',base_key:'phu-kien::idol card holder'};
@@ -46,12 +46,18 @@ test('reject wrong model, unknown photo, scale mismatch, card window, oversize, 
   }
   assert.equal(get([d('repeat',source,[placement('p0'),placement('p0',.5,.88)])],patches.map(p=>p.id==='p0'?{...p,stock_quantity:1}:p)).length,0);
 });
-test('no false claim of a matching design if fallback is unrelated; no selected patches means no results',()=>{
-  const out=get([d('other',source,[placement('p2')])]);assert.equal(out.length,1);assert.equal(out[0].match_count,0);
+test('unrelated designs never appear; no selected patches means no results',()=>{
+  assert.deepEqual(get([d('other',source,[placement('p2')]),d('native-filler',target,[placement('p3')])]),[]);
   assert.deepEqual(recommend([d('a',target,[placement('p0')])],patches,[],target.id,products),[]);
 });
 test('both front and back remain separate; back-only preview shows selected color back',()=>{
   const out=get([d('back',source,[placement('p0',.5,.5,'back')])]);
   assert.equal(out[0].preview.base_image_url,target.view_images.back); assert.equal(out[0].preview.view,'back');
   assert.equal(colorLayoutFits([placement('p0',.5,.20),placement('p0',.5,.20,'back')],new Map(patches.map(p=>[p.id,p])),source,target),true);
+});
+
+test('latest selected patch anchors results, even if earlier selections match',()=>{
+  const list=[d('old-match',target,two('p1')),d('new-match',target,[placement('p4')])];
+  assert.deepEqual(recommend(list,patches,['p0','p4'],target.id,products,'p4').map(x=>x.id),['new-match']);
+  assert.deepEqual(recommend(list,patches,['p0','p5'],target.id,products,'p5'),[]);
 });

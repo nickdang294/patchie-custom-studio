@@ -30,7 +30,8 @@ export async function GET(request) {
   const url=new URL(request.url);
   const productId=url.searchParams.get('productId')||'';
   const selected=[...new Set((url.searchParams.get('patchIds')||'').split(',').filter(Boolean))].slice(0,12);
-  if(!productId||!selected.length)return Response.json({items:[]},{headers});
+  const anchorPatchId=url.searchParams.get('anchorPatchId')||'';
+  if(!productId||!selected.length||(anchorPatchId&&!selected.includes(anchorPatchId)))return Response.json({items:[]},{headers});
   try{
     const db=serviceDb();
     const {data:target,error:productError}=await db.from('products').select(productFields).eq('id',productId).eq('active',true).maybeSingle();
@@ -45,7 +46,7 @@ export async function GET(request) {
     const designs=await fetchDesigns(db,products.map(p=>p.id));
     const ids=[...new Set(designs.flatMap(d=>(Array.isArray(d.placements)?d.placements:[]).map(p=>String(p.patch_id))))];
     const patches=await fetchPatches(db,ids);
-    const items=selectProductDesignRecommendations(designs,patches,selected,productId,products);
+    const items=selectProductDesignRecommendations(designs,patches,selected,productId,products,anchorPatchId);
     return Response.json({items},{headers});
   }catch{return Response.json({error:'Không tải được mẫu phối. Vui lòng thử lại.'},{status:503,headers});}
 }
