@@ -1,3 +1,4 @@
+import { loadGdaStock, filterVerifiedGda } from '@/lib/gda-stock.mjs';
 import { serviceDb } from '@/lib/supabase';
 import { selectProductDesignRecommendations } from '@/lib/product-design-recommendations';
 
@@ -43,7 +44,9 @@ export async function GET(request) {
       if(error)throw error;
       products=[target,...(data||[]).filter(p=>p.id!==target.id)];
     }
-    const designs=await fetchDesigns(db,products.map(p=>p.id));
+    const allDesigns=await fetchDesigns(db,products.map(p=>p.id));
+    const stock=await loadGdaStock(db,allDesigns,productId);
+    const designs=filterVerifiedGda(allDesigns,stock,productId);
     const ids=[...new Set(designs.flatMap(d=>(Array.isArray(d.placements)?d.placements:[]).map(p=>String(p.patch_id))))];
     const patches=await fetchPatches(db,ids);
     const items=selectProductDesignRecommendations(designs,patches,selected,productId,products,anchorPatchId);
