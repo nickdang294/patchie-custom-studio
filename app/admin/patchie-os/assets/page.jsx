@@ -16,7 +16,7 @@ function Preview({db,asset}){
  const [src,setSrc]=useState(''),[bad,setBad]=useState(false),[dims,setDims]=useState(null);
  useEffect(()=>{let alive=true;setBad(false);setDims(null);setSrc('');
  if(!asset.storage_exists)return;
- if(asset.catalog_url&&asset.storage_bucket==='patch-assets')setSrc(asset.catalog_url);
+ if(asset.storage_bucket==='patch-assets')setSrc(asset.catalog_url||db.storage.from(asset.storage_bucket).getPublicUrl(asset.storage_path).data.publicUrl);
  else if(asset.storage_bucket==='patchie-asset-review')db.storage.from(asset.storage_bucket).createSignedUrl(asset.storage_path,900).then(({data,error})=>{if(alive){if(error)setBad(true);else setSrc(data.signedUrl)}});
  return()=>{alive=false};},[db,asset.id,asset.catalog_url,asset.storage_bucket,asset.storage_path,asset.storage_exists]);
  return <div className="pa-preview">{src&&!bad?<img src={src} alt={asset.item_name+' '+(roles[asset.asset_role]||asset.asset_role)} onError={()=>setBad(true)} onLoad={e=>setDims([e.currentTarget.naturalWidth,e.currentTarget.naturalHeight])} loading="lazy"/>:<span>{bad?'Không tải được ảnh':asset.storage_exists?'Đang tải…':'Chưa có file'}</span>}{(asset.width_px&&asset.height_px||dims)&&<small>{asset.width_px||dims[0]} × {asset.height_px||dims[1]} px</small>}</div>
@@ -46,7 +46,7 @@ export default function Assets(){
  function startEdit(a){setForm(null);setEdit({...a,drive_url:a.drive_url||''})}
  function updateEdit(k,v){setEdit(f=>({...f,[k]:v}))}
  async function saveEdit(e){e.preventDefault();await run(async()=>{if(edit.drive_url.trim()&&!drivePattern.test(edit.drive_url.trim()))throw Error('Link Drive không hợp lệ.');await rpc(db,'patchie_asset_edit',{p_id:edit.id,p_drive_url:edit.drive_url,p_notes:edit.notes,p_review_state:edit.review_state});setEdit(null);setMessage('Đã cập nhật thông tin ảnh.')})}
- return <main className="pa-shell"><header className="pa-head"><div><a href="/admin/patchie-os" className="pa-back">← Tồn kho & đơn hàng</a><h1>Thư viện ảnh</h1><p>Quản lý ảnh gốc trên Drive và file đã lưu trên Supabase theo SKU, loại ảnh và phiên bản.</p></div>{status==='ready'&&<div className="pa-actions"><button disabled={busy} onClick={()=>run(async()=>{await rpc(db,'patchie_asset_sync');setMessage('Đã đối chiếu catalog. Không upload trùng ảnh.')})}>Đồng bộ catalog</button><button disabled={busy} className="pa-primary" onClick={startUpload}>+ Lưu ảnh mới</button></div>}</header>
+ return <main className="pa-shell"><header className="pa-head"><div><a href="/admin/patchie-os" className="pa-back">← Tồn kho & đơn hàng</a><h1>Thư viện ảnh</h1><p>Quản lý ảnh gốc trên Drive và file đã lưu trên Supabase theo SKU, loại ảnh và phiên bản.</p></div>{status==='ready'&&<div className="pa-actions"><button disabled={busy} onClick={()=>run(async()=>{await rpc(db,'patchie_asset_sync');setMessage('Đã đối chiếu catalog. Không upload trùng ảnh.')})}>Đồng bộ catalog</button><a href="/admin/patchie-os/assets/bulk" className="pa-primary">Bulk ảnh Shopee</a><button disabled={busy} className="pa-primary" onClick={startUpload}>+ Lưu ảnh mới</button></div>}</header>
  {status!=='ready'?<div className="pa-panel" role="status">{status} <a href="/admin">Về trang quản trị</a></div>:<>
  <div className="pa-stats">{counts.map(([label,n])=><div key={label}><small>{label}</small><strong>{n}</strong></div>)}</div>
  {message&&<p role="status" className="pa-success">{message}</p>}{error&&<p role="alert" className="pa-error">{error}</p>}
