@@ -8,6 +8,13 @@ export default async function CatalogPage({kind,searchParams}){
  const discoveryTask=discoveryData().then(v=>{discovery=v;}).catch(()=>{discoveryError='Chưa tải được bộ sưu tập.';});
  try{const [list,settings]=await Promise.all([listStorefront({kind,group}),serviceDb().from('settings').select('value').eq('key','brand').maybeSingle()]);initial=list;brand=settings.data?.value||{};}catch{error='Chưa tải được nội dung. Bạn thử lại nhé.';}
  await discoveryTask;
- return <Catalog discovery={discovery} discoveryError={discoveryError} kind={kind} initial={initial} initialGroup={group} brand={brand} initialError={error}/>;
+ const requested=typeof params?.view==='string'?params.view:'';
+ const requestedCollection=typeof params?.bst==='string'?params.bst:'';
+ const collection=discovery?.collections?.some(c=>c.id===requestedCollection&&(kind==='look'?c.designCount:c.patchCount))?requestedCollection:'';
+ const design=kind==='look'&&typeof params?.design==='string'?params.design:'';
+ const patch=kind==='collection'&&typeof params?.patch==='string'?params.patch:'';
+ const mode=requested==='legacy'||(!requested&&group&&!collection&&!design&&!patch)?'legacy':requested==='all'||collection||design||patch?'all':'collections';
+ const base=typeof params?.base==='string'?params.base:'';
+ return <Catalog key={[kind,mode,collection,design,patch,base].join('|')} mode={mode} collection={collection} design={design} patch={patch} base={base} discovery={discovery} discoveryError={discoveryError} kind={kind} initial={initial} initialGroup={group} brand={brand} initialError={error}/>;
 }
 

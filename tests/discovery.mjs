@@ -12,3 +12,9 @@ const valid={collections:[{id:'test',name:'Test',patchIds:['p'],designIds:[]}],l
 const sets={patchIds:new Set(['p']),designIds:new Set()};assert.equal(validateConfig(valid,sets,new Set(['listing']),new Set()).collections[0].active,true);
 assert.throws(()=>validateConfig({...valid,links:{listing:'https://shopee.vn/shop/1'}},sets,new Set(['listing']),new Set()));
 console.log('Discovery filters, grouping, stock and listing URL validation passed');
+const {collectionImages}=await import('../lib/discovery.mjs');
+const sample={designs:[{id:'a',base:'Bag Tag',image:'a',collections:['x']},{id:'b',base:'Bag Tag',image:'b',collections:['x']},{id:'c',base:'Pouch',image:'c',collections:['x']},{id:'d',base:'Holder',image:'d',collections:['y']}],patches:[{id:'p',image:'p',collections:['x'],colors:['Đỏ']}]};
+assert.deepEqual(collectionImages({id:'x',image:'a'},sample),['a','c','b']);
+assert.deepEqual(collectionImages({id:'x',image:'a'},sample,true),['p']);
+assert.deepEqual(collectionImages({id:'missing'},sample),[]);
+console.log('Editorial collection imagery: real members, different bases, patch-only cover passed');
