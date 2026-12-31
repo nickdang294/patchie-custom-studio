@@ -6,7 +6,7 @@ import {packCollection} from '@/lib/storefront';
 export default function WorkshopIncoming({catalog,productId,apply,onClose,eligible}){
  const panel=useRef(null);
  const [data,setData]=useState(null),[error,setError]=useState(''),[base,setBase]=useState(productId),[open,setOpen]=useState(false);
- useEffect(()=>{let abort=new AbortController();try{const raw=sessionStorage.getItem('patchie-workshop-incoming');if(!raw)return;const {id}=JSON.parse(raw);setOpen(true);fetch('/api/storefront?id='+encodeURIComponent(id),{signal:abort.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Không tải được mẫu.');setData(d);}).catch(e=>{if(e.name!=='AbortError')setError(e.message);});}catch{setError('Không đọc được mẫu đã chọn.');}return()=>abort.abort();},[]);
+ useEffect(()=>{let abort=new AbortController();try{const raw=sessionStorage.getItem('patchie-workshop-incoming');if(!raw)return;const {id,discovery}=JSON.parse(raw);setOpen(true);fetch((discovery?'/api/discovery?kind='+encodeURIComponent(discovery)+'&id=':'/api/storefront?id=')+encodeURIComponent(id),{signal:abort.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Không tải được mẫu.');setData(d);}).catch(e=>{if(e.name!=='AbortError')setError(e.message);});}catch{setError('Không đọc được mẫu đã chọn.');}return()=>abort.abort();},[]);
  useEffect(()=>{if(!open)return;const frame=requestAnimationFrame(()=>{panel.current?.scrollIntoView({behavior:'instant',block:'start'});panel.current?.focus({preventScroll:true});});return()=>cancelAnimationFrame(frame);},[open]);
  function close(){sessionStorage.removeItem('patchie-workshop-incoming');setOpen(false);onClose();}
  if(!open)return null;
@@ -34,3 +34,4 @@ export default function WorkshopIncoming({catalog,productId,apply,onClose,eligib
   <p className="wi-help">Bạn có thể kéo, xoay và chỉnh lại patch ở bước tiếp theo.</p><button type="button" className="wi-later" onClick={close}>Để sau nhé</button></aside></div>}
  </section>;
 }
+

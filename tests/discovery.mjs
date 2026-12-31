@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {designMeta,groupDesigns,filterDesigns,filterPatches,listingUrl,validateConfig} from '../lib/discovery.mjs';
+const make=(id,name,base)=>({id,name,...designMeta({id,name},{name:base}),collections:['gda-2027'],price:50000});
+const d=[make('GDA27-V8-A','GDA • CORTIS • Martin • Bag Tag','BAG TAG'),make('GDA27-V8-B','GDA • CORTIS • James • Bag Tag','BAG TAG'),make('GDA27-V8-C','GDA • IVE • Wonyoung • Bag Tag','BAG TAG')];
+assert.equal(groupDesigns(d).length,2);assert.equal(groupDesigns(d)[0].variants.length,2);
+assert.equal(filterDesigns(d,{collection:'gda-2027',band:'CORTIS',base:'Bag Tag',query:'martin'}).length,1);
+assert.equal(filterDesigns(d,{band:'IVE',query:'martin'}).length,0);
+const p=[{name:'Hoa',collections:['nature'],tags:['red'],labels:['Hoa'],colors:['Đỏ'],size:'Nhỏ',price:5000,available:true,sort_order:1},{name:'Chữ A',collections:['letters'],tags:['blue'],labels:['Chữ'],colors:['Xanh dương'],size:'Vừa',price:15000,available:false,sort_order:1}];
+assert.equal(filterPatches(p,{query:'chu'}).length,1);assert.equal(filterPatches(p,{inStock:true}).length,1);assert.equal(filterPatches(p,{collection:'letters',inStock:true}).length,0);
+assert.equal(listingUrl('https://shopee.vn/shop/130683721'),'');assert.ok(listingUrl('https://shopee.vn/product/130683721/123'));assert.equal(listingUrl('https://shopee.vn.evil.com/product/1/2'),'');
+const valid={collections:[{id:'test',name:'Test',patchIds:['p'],designIds:[]}],links:{'listing':'https://shopee.vn/product/1/2'}};
+const sets={patchIds:new Set(['p']),designIds:new Set()};assert.equal(validateConfig(valid,sets,new Set(['listing']),new Set()).collections[0].active,true);
+assert.throws(()=>validateConfig({...valid,links:{listing:'https://shopee.vn/shop/1'}},sets,new Set(['listing']),new Set()));
+console.log('Discovery filters, grouping, stock and listing URL validation passed');

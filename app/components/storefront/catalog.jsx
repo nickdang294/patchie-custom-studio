@@ -8,8 +8,9 @@ import {trackEvent} from '@/lib/analytics';
 import ShopeeLink from './shopee-link';
 import LoadingImage from './loading-image';
 import './storefront.css';
+import Discovery from './discovery';
 async function get(url,signal){const r=await fetch(url,{signal,cache:'no-store'}),b=await r.json();if(!r.ok)throw new Error(b.error||'Không tải được nội dung.');return b;}
-export default function Catalog({kind,initial,initialGroup,brand,initialError}){
+export default function Catalog({kind,initial,initialGroup,brand,initialError,discovery,discoveryError}){
  const [items,setItems]=useState(initial.items),[groups,setGroups]=useState(initial.groups),[group,setGroup]=useState(initialGroup),[more,setMore]=useState(initial.hasMore),[busy,setBusy]=useState(false),[error,setError]=useState(initialError),[selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState('');
  const dialog=useRef(null),request=useRef(null),version=useRef(0),scroll=useRef(0);
  const title=kind==='collection'?'Bộ sưu tập patch':'Góc phối xinh';
@@ -24,6 +25,8 @@ export default function Catalog({kind,initial,initialGroup,brand,initialError}){
  const item=detail?.item;
  return <main className={`sf-page sf-page-${kind}`}><SiteHeader brand={brand} active={kind==='collection'?'/patches':'/looks'}/>
  <section className="sf-hero"><small>PATCHIE · CHỌN CHÚT RIÊNG CHO MÌNH</small><h1>{title}<span>✳</span></h1><p>{kind==='collection'?'Một bộ patch, một thế giới đúng gu. Chọn bộ bạn mê, mua trọn bộ hoặc thử phối lên phụ kiện.':'Một chút cảm hứng cho món phụ kiện mỗi ngày. Mua mẫu có sẵn hoặc biến tấu theo gu của bạn.'}</p></section>
+ <Discovery kind={kind} initial={discovery} error={discoveryError}/>
+ <h2>{kind==='collection'?'Bộ patch phối sẵn':'Lookbook nổi bật'}</h2>
  <div className="sf-filters" aria-label="Lọc theo nhóm">{[{id:'',name:'Tất cả'},...groups].map(g=><button key={g.id} type="button" aria-pressed={group===g.id} onClick={()=>load(g.id)}>{g.name}</button>)}</div>
  {error&&<p role="alert">{error} <button onClick={()=>load(group,items.length>0)}>Thử lại</button></p>}
  <section className="sf-grid" aria-label={title} aria-busy={busy}>{items.map((entry,i)=><button type="button" className="sf-card" key={entry.id} onClick={()=>{scroll.current=window.scrollY;setSelected(entry.id);}}><div className="sf-card-image"><LoadingImage src={entry.thumbnail_url} alt={entry.name} width="560" height="560" loading={i<2?'eager':'lazy'} fetchPriority={i===0?'high':'auto'} decoding="async"/></div><div className="sf-card-caption"><h2>{entry.name}</h2><span aria-hidden="true">↗</span></div><small>{kind==='collection'?'Khám phá bộ này':'Xem mẫu phối'}</small></button>)}</section>
@@ -36,3 +39,4 @@ export default function Catalog({kind,initial,initialGroup,brand,initialError}){
  {(detail.related||detail.relatedLooks.length>0)&&<section className="sf-related"><h3>{detail.related?'Bộ patch liên quan':'Phối xinh cùng bộ này'}</h3><div>{[...(detail.related?[detail.related]:[]),...detail.relatedLooks].map(x=><button key={x.id} onClick={()=>{setSelected(x.id);dialog.current?.scrollTo(0,0);}}><LoadingImage src={x.thumbnail_url} alt="" width="120" height="120" loading="lazy"/><span>{x.name}</span></button>)}</div></section>}</>}</dialog>}
  <SiteFooter active={kind==='collection'?'/patches':'/looks'}/></main>;
 }
+
