@@ -15,7 +15,7 @@ export default function Catalog({kind,initial,initialGroup,brand,initialError,di
  const [items,setItems]=useState(initial.items),[groups,setGroups]=useState(initial.groups),[group,setGroup]=useState(initialGroup),[more,setMore]=useState(initial.hasMore),[busy,setBusy]=useState(false),[error,setError]=useState(initialError),[selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState('');
  const dialog=useRef(null),request=useRef(null),version=useRef(0),scroll=useRef(0);
  const isPatch=kind==='collection',path=isPatch?'/patches':'/looks';
- const title=isPatch?'BST patch':'Góc phối xinh';
+ const title=isPatch?'BST patch':'Mẫu sẵn';
  const collectionName=discovery?.collections?.find(c=>c.id===collection)?.name;
  const categoryName=lookCategory(category)?.name;
  const heading=categoryName|| (mode==='collections'?title:mode==='legacy'?(isPatch?'Bộ patch phối sẵn':'Ảnh cảm hứng'):collectionName||(isPatch?'Tất cả patch':'Tất cả mẫu phối'));
