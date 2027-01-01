@@ -31,8 +31,16 @@ function paramsFor(category,f,offset=0){
  if(f.sort!=='default')q.set('sort',f.sort);if(f.inStock)q.set('inStock','1');if(offset)q.set('offset',String(offset));return q;
 }
 async function getData(q,signal){const r=await fetch('/api/lookbook?'+q.toString(),{signal,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Không tải được mẫu.');return data;}
-function Landing({data}){return <div className="look-landing">
- <div className="look-category-grid">{lookCategories.map((c,i)=><Link key={c.slug} prefetch={false} href={lookHref(c.slug)} className="look-category-card"><Lifestyle scene={c} priority={i<2} landing/><div><h2>{c.name}</h2><span>{data.counts[c.slug]||0} mẫu phối</span><span aria-hidden="true">↗</span></div></Link>)}</div>
+function Landing({data}){
+ const router=useRouter(),[navigating,startNavigation]=useTransition(),[targetSlug,setTargetSlug]=useState('');
+ const pending=navigating?targetSlug:'';
+ function go(e,slug){
+  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  e.preventDefault();if(pending)return;
+  setTargetSlug(slug);startNavigation(()=>router.push(lookHref(slug)));
+ }
+ return <div className="look-landing" data-navigation-pending={pending?'true':undefined}>
+ <div className="look-category-grid">{lookCategories.map((c,i)=><Link key={c.slug} prefetch={false} href={lookHref(c.slug)} onClick={e=>go(e,c.slug)} aria-busy={pending===c.slug?true:undefined} data-pending={pending===c.slug?true:undefined} className="look-category-card"><Lifestyle scene={c} priority={i<2} landing/><div><h2>{c.name}</h2><span>{data.counts[c.slug]||0} mẫu phối</span><span aria-hidden="true">↗</span>{pending===c.slug&&<i className="lb32-landing-spinner" aria-hidden="true"/>}</div></Link>)}</div>
  <div className="look-all-action"><Link prefetch={false} href="/looks?view=all">Xem tất cả mẫu phối →</Link></div>
  {data.collections.length>0&&<section className="look-collections"><h2>Bộ sưu tập</h2><div className="look-collection-links">{data.collections.map(c=><Link prefetch={false} key={c.id} href={'/looks?bst='+encodeURIComponent(c.id)}>{c.name} <span>→</span></Link>)}</div></section>}
  </div>}

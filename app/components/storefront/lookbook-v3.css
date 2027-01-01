@@ -50,3 +50,7 @@
 .lb3[data-navigation-pending=true] .lb3-grid,.lb3[data-navigation-pending=true] .lb3-sticky{opacity:.48;pointer-events:none}
 @keyframes lb32-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.lb32-card-spinner,.lb32-spinner{animation:none}.lb31-category a{transition:none}}
+
+.look-landing[data-navigation-pending=true] .look-category-card:not([data-pending=true]){opacity:.62;pointer-events:none}
+.look-landing .look-category-card[data-pending=true]{position:relative;opacity:.8;cursor:progress}
+.lb32-landing-spinner{position:absolute;right:14px;bottom:14px;width:18px;height:18px;border:2px solid #b9a3cb;border-top-color:#604078;border-radius:50%;background:#fffdf9;animation:lb32-spin .7s linear infinite}
