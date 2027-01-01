@@ -38,7 +38,7 @@ function Landing({data}){return <div className="look-landing">
 function Browse({category,initial,initialFilters,initialError,initialDesign}){
  const [data,setData]=useState(initial),[f,setF]=useState(initialFilters),[error,setError]=useState(initialError),[busy,setBusy]=useState(false),[panel,setPanel]=useState(''),[detailId,setDetailId]=useState(initialDesign||''),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState('');
  const req=useRef(null),version=useRef(0),dialog=useRef(null),previous=useRef(null);
- const pills=useRef(null);const countFilters=[f.band,f.color,f.price,f.inStock].filter(Boolean).length;
+ const countFilters=[f.band,f.color,f.price,f.inStock].filter(Boolean).length;
  async function load(next,append=false){
   req.current?.abort();const controller=new AbortController();req.current=controller;const token=++version.current;
   setBusy(true);setError('');
@@ -57,9 +57,9 @@ function Browse({category,initial,initialFilters,initialError,initialDesign}){
  function change(key,value){load({...f,[key]:value,...(key==='collection'?{band:'',color:''}:{})});}
  const cards=data?.items||[],scenes=data?.scenes||[];
  return <section className="sd-shell lb3" aria-busy={busy}>
- <nav className="lb3-category" aria-label="Nhóm sản phẩm"><Link prefetch={false} href="/looks?view=all" aria-current={!category?'page':undefined}>Tất cả</Link>{lookCategories.map(c=><Link prefetch={false} key={c.slug} href={lookHref(c.slug)} aria-current={category===c.slug?'page':undefined}>{c.name}</Link>)}</nav>
+ <nav className="look-category-strip lb31-category" aria-label="Nhóm sản phẩm">{lookCategories.map(c=><Link prefetch={false} key={c.slug} href={lookHref(c.slug)} aria-current={category===c.slug?'page':undefined}><img src={lookImage(c,400)} alt="" width="56" height="70" loading="lazy" decoding="async"/><span>{c.name}</span></Link>)}</nav>
  <div className="lb3-sticky">
- <div className="lb3-toolbar"><nav ref={pills} className="lb3-collections" aria-label="Bộ sưu tập">{[{id:'',name:'Tất cả'},...(data?.collections||[])].map(c=><button type="button" disabled={busy} key={c.id} aria-pressed={f.collection===c.id} onClick={()=>change('collection',c.id)}>{c.name}</button>)}</nav><div className="lb3-tools">
+ <div className="lb3-toolbar"><label className="lb31-collection" htmlFor="lb31-collection"><span className="lb31-collection-label">Lọc theo bộ sưu tập</span><select id="lb31-collection" value={f.collection} disabled={busy} onChange={e=>change('collection',e.target.value)}><option value="">Tất cả bộ sưu tập</option>{(data?.collections||[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="lb3-tools">
  <button type="button" className="lb3-icon" aria-label={'Bộ lọc'+(countFilters?' ('+countFilters+')':'')} title="Bộ lọc" aria-expanded={panel==='filter'} aria-controls="lb3-filter" onClick={()=>setPanel(v=>v==='filter'?'':'filter')}><Icon name="filter"/>{countFilters>0&&<small>{countFilters}</small>}</button>
  <button type="button" className="lb3-icon" aria-label="Sắp xếp" title="Sắp xếp" aria-expanded={panel==='sort'} aria-controls="lb3-sort" onClick={()=>setPanel(v=>v==='sort'?'':'sort')}><Icon name="sort"/>{f.sort!=='default'&&<i/>}</button></div></div>
  {panel==='filter'&&<div className="ed-filter-panel lb3-panel" id="lb3-filter"><Select name="Màu phôi" value={f.color} onChange={v=>change('color',v)} options={data?.colors||[]}/><Select name="Giá" value={f.price} onChange={v=>change('price',v)} options={[{id:'under100',name:'Dưới 100k'},{id:'100to150',name:'100–150k'},{id:'over150',name:'Trên 150k'}]}/>{!!data?.bands?.length&&<Select name="Nhóm / chủ đề" value={f.band} onChange={v=>change('band',v)} options={data.bands}/>}<label className="ed-check"><input type="checkbox" checked={f.inStock} onChange={e=>change('inStock',e.target.checked)}/> Còn hàng</label><button className="ed-reset" onClick={()=>load({...empty,collection:f.collection,sort:f.sort})}>Đặt lại bộ lọc</button><button className="look-quick" onClick={()=>setPanel('')}>Đóng</button></div>}
