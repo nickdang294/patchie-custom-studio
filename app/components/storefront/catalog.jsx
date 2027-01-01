@@ -9,14 +9,16 @@ import ShopeeLink from './shopee-link';
 import LoadingImage from './loading-image';
 import './storefront.css';
 import Discovery from './discovery';
+import {lookCategory} from '@/lib/lookbook.mjs';
 async function get(url,signal){const r=await fetch(url,{signal,cache:'no-store'}),b=await r.json();if(!r.ok)throw new Error(b.error||'Không tải được nội dung.');return b;}
-export default function Catalog({kind,initial,initialGroup,brand,initialError,discovery,discoveryError,mode,collection,design,patch,base}){
+export default function Catalog({kind,initial,initialGroup,brand,initialError,discovery,discoveryError,mode,collection,design,patch,base,category=''}){
  const [items,setItems]=useState(initial.items),[groups,setGroups]=useState(initial.groups),[group,setGroup]=useState(initialGroup),[more,setMore]=useState(initial.hasMore),[busy,setBusy]=useState(false),[error,setError]=useState(initialError),[selected,setSelected]=useState(null),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState('');
  const dialog=useRef(null),request=useRef(null),version=useRef(0),scroll=useRef(0);
  const isPatch=kind==='collection',path=isPatch?'/patches':'/looks';
  const title=isPatch?'BST patch':'Góc phối xinh';
  const collectionName=discovery?.collections?.find(c=>c.id===collection)?.name;
- const heading=mode==='collections'?title:mode==='legacy'?(isPatch?'Bộ patch phối sẵn':'Ảnh cảm hứng'):collectionName||(isPatch?'Tất cả patch':'Tất cả mẫu phối');
+ const categoryName=lookCategory(category)?.name;
+ const heading=categoryName|| (mode==='collections'?title:mode==='legacy'?(isPatch?'Bộ patch phối sẵn':'Ảnh cảm hứng'):collectionName||(isPatch?'Tất cả patch':'Tất cả mẫu phối'));
  const storageKey=`patchie-storefront-${kind}`;
  useEffect(()=>{try{const saved=JSON.parse(sessionStorage.getItem(storageKey));if(mode==='legacy'&&saved&&saved.group===initialGroup&&Date.now()-saved.time<300000){setItems(saved.items);setMore(saved.more);requestAnimationFrame(()=>window.scrollTo(0,saved.scroll||0));}}catch{};return()=>request.current?.abort();},[]);
  useEffect(()=>{const save=()=>{if(mode!=='legacy')return;try{sessionStorage.setItem(storageKey,JSON.stringify({items,more,group,time:Date.now(),scroll:window.scrollY}));}catch{}};window.addEventListener('pagehide',save);return()=>{save();window.removeEventListener('pagehide',save);};},[items,more,group]);
@@ -28,16 +30,16 @@ export default function Catalog({kind,initial,initialGroup,brand,initialError,di
  const item=detail?.item;
  return <main className={`sf-page sf-page-${kind}`}><SiteHeader brand={brand} active={kind==='collection'?'/patches':'/looks'}/>
  <section className={"ed-heading "+(mode!=='collections'?'ed-heading-compact':'')}>
- {collectionName&&<Link href={path} className="ed-back">← {title}</Link>}
+ {(collectionName||categoryName)&&<Link href={path} className="ed-back">← {title}</Link>}
  <h1>{heading}{mode==='collections'&&<span className="ed-spark">✳</span>}</h1>
  {mode==='collections'&&<p>{isPatch?'Từng chiếc patch nhỏ, một chút cá tính riêng.':'Cảm hứng để tạo nên món đồ mang dấu ấn của bạn.'}</p>}
  </section>
  <nav className="ed-nav" aria-label="Khám phá cửa hàng">
- <Link href={path} aria-current={mode==='collections'||collectionName?'page':undefined}>{isPatch?'Khám phá BST':'Bộ sưu tập'}</Link>
- <Link href={path+'?view=all'} aria-current={mode==='all'&&!collectionName?'page':undefined}>{isPatch?'Tất cả patch':'Tất cả mẫu phối'}</Link>
- <Link href={path+'?view=legacy'} aria-current={mode==='legacy'?'page':undefined}>{isPatch?'Bộ patch':'Ảnh cảm hứng'}</Link>
+ <Link href={path} aria-current={mode==='collections'?'page':undefined}>{isPatch?'Khám phá BST':'Nhóm sản phẩm'}</Link>
+ <Link href={path+'?view=all'} aria-current={mode==='all'&&!collectionName&&!category?'page':undefined}>{isPatch?'Tất cả patch':'Tất cả mẫu phối'}</Link>
+ {isPatch&&<Link href={path+'?view=legacy'} aria-current={mode==='legacy'?'page':undefined}>Bộ patch</Link>}
  </nav>
- {mode!=='legacy'?<Discovery kind={kind} initial={discovery} error={discoveryError} mode={mode} initialCollection={collection} initialDesign={design} initialPatch={patch} initialBase={base}/>:<>
+ {mode!=='legacy'?<Discovery kind={kind} initial={discovery} error={discoveryError} mode={mode} initialCollection={collection} initialDesign={design} initialPatch={patch} initialBase={base} category={category}/>:<>
  <div className="sf-filters" aria-label="Lọc theo nhóm">{[{id:'',name:'Tất cả'},...groups].map(g=><button key={g.id} type="button" aria-pressed={group===g.id} onClick={()=>load(g.id)}>{g.name}</button>)}</div>
  {error&&<p role="alert">{error} <button onClick={()=>load(group,items.length>0)}>Thử lại</button></p>}
  <section className="sf-grid" aria-label={title} aria-busy={busy}>{items.map((entry,i)=><button type="button" className="sf-card" key={entry.id} onClick={()=>{scroll.current=window.scrollY;setSelected(entry.id);}}><div className="sf-card-image"><LoadingImage src={entry.thumbnail_url} alt={entry.name} width="560" height="560" loading={i<2?'eager':'lazy'} fetchPriority={i===0?'high':'auto'} decoding="async"/></div><div className="sf-card-caption"><h2>{entry.name}</h2><span aria-hidden="true">↗</span></div><small>{kind==='collection'?'Khám phá bộ này':'Xem mẫu phối'}</small></button>)}</section>
