@@ -1,6 +1,7 @@
 'use client';
-import {Fragment,useEffect,useRef,useState} from 'react';
+import {Fragment,useEffect,useRef,useState,useTransition} from 'react';
 import Link from 'next/link';
+import {useRouter} from 'next/navigation';
 import SiteHeader from '../site-header';
 import SiteFooter from '../site-footer';
 import LoadingImage from './loading-image';
@@ -38,6 +39,15 @@ function Landing({data}){return <div className="look-landing">
 function Browse({category,initial,initialFilters,initialError,initialDesign}){
  const [data,setData]=useState(initial),[f,setF]=useState(initialFilters),[error,setError]=useState(initialError),[busy,setBusy]=useState(false),[panel,setPanel]=useState(''),[detailId,setDetailId]=useState(initialDesign||''),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState('');
  const req=useRef(null),version=useRef(0),dialog=useRef(null),previous=useRef(null);
+ const router=useRouter(),[navigating,startNavigation]=useTransition(),[targetSlug,setTargetSlug]=useState('');
+ const pendingCategory=navigating?lookCategory(targetSlug):undefined;
+ function navigateCategory(event,slug){
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  if((slug===category&&!location.search&&!pendingCategory)||pendingCategory?.slug===slug){event.preventDefault();return;}
+  event.preventDefault();
+  setTargetSlug(slug);
+  startNavigation(()=>router.push(lookHref(slug)));
+ }
  const countFilters=[f.band,f.color,f.price,f.inStock].filter(Boolean).length;
  async function load(next,append=false){
   req.current?.abort();const controller=new AbortController();req.current=controller;const token=++version.current;
@@ -56,20 +66,20 @@ function Browse({category,initial,initialFilters,initialError,initialDesign}){
  function custom(item){if(!item?.available)return;try{sessionStorage.setItem('patchie-workshop-incoming',JSON.stringify({id:item.id,discovery:'design'}));location.assign('/?from=storefront');}catch{setError('Trình duyệt chưa cho lưu mẫu.');}}
  function change(key,value){load({...f,[key]:value,...(key==='collection'?{band:'',color:''}:{})});}
  const cards=data?.items||[],scenes=data?.scenes||[];
- return <section className="sd-shell lb3" aria-busy={busy}>
- <nav className="look-category-strip lb31-category" aria-label="Nhóm sản phẩm">{lookCategories.map(c=><Link prefetch={false} key={c.slug} href={lookHref(c.slug)} aria-current={category===c.slug?'page':undefined}><img src={lookImage(c,400)} alt="" width="56" height="70" loading="lazy" decoding="async"/><span>{c.name}</span></Link>)}</nav>
- <div className="lb3-sticky">
+ return <section className="sd-shell lb3" data-navigation-pending={pendingCategory?true:undefined}>
+ <nav className="look-category-strip lb31-category" aria-label="Nhóm sản phẩm">{lookCategories.map(c=><Link prefetch={false} key={c.slug} href={lookHref(c.slug)} onClick={e=>navigateCategory(e,c.slug)} aria-current={category===c.slug?'page':undefined} data-pending={pendingCategory?.slug===c.slug?true:undefined} aria-busy={pendingCategory?.slug===c.slug?true:undefined}><img src={lookImage(c,400)} alt="" width="56" height="70" loading="lazy" decoding="async"/><span>{c.name}</span>{pendingCategory?.slug===c.slug&&<i className="lb32-card-spinner" aria-hidden="true"/>}</Link>)}</nav>
+ <div className="lb3-sticky" inert={pendingCategory?true:undefined}>
  <div className="lb3-toolbar"><label className="lb31-collection" htmlFor="lb31-collection"><span className="lb31-collection-label">Lọc theo bộ sưu tập</span><select id="lb31-collection" value={f.collection} disabled={busy} onChange={e=>change('collection',e.target.value)}><option value="">Tất cả bộ sưu tập</option>{(data?.collections||[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><div className="lb3-tools">
  <button type="button" className="lb3-icon" aria-label={'Bộ lọc'+(countFilters?' ('+countFilters+')':'')} title="Bộ lọc" aria-expanded={panel==='filter'} aria-controls="lb3-filter" onClick={()=>setPanel(v=>v==='filter'?'':'filter')}><Icon name="filter"/>{countFilters>0&&<small>{countFilters}</small>}</button>
  <button type="button" className="lb3-icon" aria-label="Sắp xếp" title="Sắp xếp" aria-expanded={panel==='sort'} aria-controls="lb3-sort" onClick={()=>setPanel(v=>v==='sort'?'':'sort')}><Icon name="sort"/>{f.sort!=='default'&&<i/>}</button></div></div>
  {panel==='filter'&&<div className="ed-filter-panel lb3-panel" id="lb3-filter"><Select name="Màu phôi" value={f.color} onChange={v=>change('color',v)} options={data?.colors||[]}/><Select name="Giá" value={f.price} onChange={v=>change('price',v)} options={[{id:'under100',name:'Dưới 100k'},{id:'100to150',name:'100–150k'},{id:'over150',name:'Trên 150k'}]}/>{!!data?.bands?.length&&<Select name="Nhóm / chủ đề" value={f.band} onChange={v=>change('band',v)} options={data.bands}/>}<label className="ed-check"><input type="checkbox" checked={f.inStock} onChange={e=>change('inStock',e.target.checked)}/> Còn hàng</label><button className="ed-reset" onClick={()=>load({...empty,collection:f.collection,sort:f.sort})}>Đặt lại bộ lọc</button><button className="look-quick" onClick={()=>setPanel('')}>Đóng</button></div>}
  {panel==='sort'&&<div id="lb3-sort" className="lb3-sort-panel">{Object.entries(sortLabels).map(([value,label])=><button type="button" key={value} aria-pressed={f.sort===value} disabled={busy} onClick={()=>{change('sort',value);setPanel('');}}>{label}{f.sort===value&&<span aria-hidden="true">✓</span>}</button>)}</div>}
  </div>
- <div className="ed-results"><span role="status">{busy?'Đang tải mẫu phối…':data?data.count+' mẫu phối':''}</span>{countFilters>0&&<button onClick={()=>load({...empty,collection:f.collection,sort:f.sort})}>Xóa bộ lọc</button>}</div>
+ <div className="ed-results"><span role="status">{pendingCategory?<><i className="lb32-spinner" aria-hidden="true"/> Đang tải {pendingCategory.name}…</>:busy?'Đang tải mẫu phối…':data?data.count+' mẫu phối':''}</span>{countFilters>0&&<button disabled={!!pendingCategory} onClick={()=>load({...empty,collection:f.collection,sort:f.sort})}>Xóa bộ lọc</button>}</div>
  {error&&<p role="alert">{error} <button onClick={()=>load(f)}>Thử lại</button></p>}
- <div className="sd-grid look-grid lb3-grid">{cards.map((item,i)=><Fragment key={item.id}><Product item={item} onSelect={setDetailId} onCustom={custom}/>{i===3&&scenes[0]&&<Banner scene={scenes[0]} onSelect={setDetailId}/>} {i===7&&scenes[1]&&<Banner scene={scenes[1]} onSelect={setDetailId}/>}</Fragment>)}{cards.length>0&&cards.length<8&&scenes.slice(cards.length>=4?1:0).map(scene=><Banner key={scene.imageIndex} scene={scene} onSelect={setDetailId}/>)}</div>
+ <div className="sd-grid look-grid lb3-grid" inert={pendingCategory?true:undefined} aria-busy={!!pendingCategory||busy}>{cards.map((item,i)=><Fragment key={item.id}><Product item={item} onSelect={setDetailId} onCustom={custom}/>{i===3&&scenes[0]&&<Banner scene={scenes[0]} onSelect={setDetailId}/>} {i===7&&scenes[1]&&<Banner scene={scenes[1]} onSelect={setDetailId}/>}</Fragment>)}{cards.length>0&&cards.length<8&&scenes.slice(cards.length>=4?1:0).map(scene=><Banner key={scene.imageIndex} scene={scene} onSelect={setDetailId}/>)}</div>
  {!cards.length&&!error&&!busy&&<div className="sf-empty"><h3>Không tìm thấy mẫu phù hợp</h3><button className="look-quick" onClick={()=>load({...empty,collection:f.collection})}>Xóa bộ lọc</button></div>}
- {data?.hasMore&&<button className="sf-more" disabled={busy} onClick={()=>load(f,true)}>{busy?'Đang tải…':'Xem thêm '+Math.min(12,Math.max(0,data.count-data.items.length))+' mẫu ↓'}</button>}
+ {data?.hasMore&&<button className="sf-more" disabled={busy||!!pendingCategory} onClick={()=>load(f,true)}>{busy?'Đang tải…':'Xem thêm '+Math.min(12,Math.max(0,data.count-data.items.length))+' mẫu ↓'}</button>}
  {detailId&&<dialog ref={dialog} className="sf-dialog sd-dialog" aria-labelledby="lb3-detail-name" onCancel={()=>setDetailId('')} onClick={e=>{if(e.target===e.currentTarget)setDetailId('')}}><button className="sf-close" onClick={()=>setDetailId('')} aria-label="Đóng chi tiết">×</button>{!detail?.item?<div className="sf-loading"><h2 id="lb3-detail-name">{detailError||'Đang mở mẫu phối…'}</h2></div>:<div className="sf-detail-main"><div className="sd-detail-photo"><LoadingImage src={detail.item.image} width="600" height="600" alt={detail.item.name} loading="eager"/></div><div><h2 id="lb3-detail-name">{detail.item.member||detail.item.name}</h2>{detail.variants.length>1&&<div className="sd-variants">{detail.variants.map(v=><button key={v.id} type="button" aria-pressed={v.id===detailId} onClick={()=>setDetailId(v.id)}><LoadingImage src={v.image} alt={v.member} width="90" height="90" loading="lazy"/><span>{v.member}</span></button>)}</div>}<p>{detail.item.base} · {detail.item.color}</p><p className="sd-price">{money(detail.item.price)} <small>Giá website</small></p>{!detail.item.available&&<p role="status">Chưa đủ tồn đã xác nhận để custom mẫu này.</p>}<div className="sd-actions">{detail.item.shopee_url&&<a className="sd-shopee" href={detail.item.shopee_url} target="_blank" rel="noopener noreferrer">Mua trên Shopee ↗</a>}<button className="sf-custom" disabled={!detail.item.available} onClick={()=>custom(detail.item)}>Custom từ mẫu này →</button></div></div></div>}</dialog>}
  </section>;
 }
