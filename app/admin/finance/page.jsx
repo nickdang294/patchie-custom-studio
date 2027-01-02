@@ -9,26 +9,27 @@ const types = {payout:'Tiền sàn chuyển',expense:'Chi phí',refund:'Hoàn ti
 const channelName = v => channels.find(x=>x[0]===v)?.[1]||v;
 function dateStart(period){if(period==='all')return null;const d=new Date();d.setDate(d.getDate()-Number(period)+1);return d.toISOString().slice(0,10)}
 export default function FinancePage(){
- const [db,setDb]=useState(null),[state,setState]=useState('Đang kiểm tra quyền…'),[rows,setRows]=useState([]),[items,setItems]=useState([]),[bom,setBom]=useState([]),[costs,setCosts]=useState([]),[catalogPrices,setCatalogPrices]=useState({}),[period,setPeriod]=useState('30'),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const [db,setDb]=useState(null),[state,setState]=useState('Đang kiểm tra quyền…'),[rows,setRows]=useState([]),[items,setItems]=useState([]),[bom,setBom]=useState([]),[costs,setCosts]=useState([]),[catalogPrices,setCatalogPrices]=useState({}),[sourceIds,setSourceIds]=useState({}),[period,setPeriod]=useState('30'),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [type,setType]=useState('payout'),[channel,setChannel]=useState('shopee'),[reference,setReference]=useState(''),[description,setDescription]=useState(''),[gross,setGross]=useState(''),[fee,setFee]=useState(''),[amount,setAmount]=useState(''),[status,setStatus]=useState('received'),[txDate,setTxDate]=useState(today()),[receivedDate,setReceivedDate]=useState(today());
  const [costSku,setCostSku]=useState(''),[costValue,setCostValue]=useState(''),[costNote,setCostNote]=useState(''),[costSearch,setCostSearch]=useState(''),[costFilter,setCostFilter]=useState('all'),[designSearch,setDesignSearch]=useState(''),[fixedFeeRates,setFixedFeeRates]=useState({id:13,card:16.5,travel:15.5}),[infraFee,setInfraFee]=useState(3000),[fixedFeeWaived,setFixedFeeWaived]=useState(false);
  async function rpc(c,name){const {data,error}=await c.rpc(name);if(error)throw error;return data}
- async function load(c){const [entries,inventory,boms,costRows,products,patches]=await Promise.all([
+ async function load(c){const [entries,inventory,boms,costRows,products,patches,sourceRows]=await Promise.all([
   c.from('patchie_finance_entries').select('*').order('created_at',{ascending:false}),
   c.rpc('patchie_os_inventory'),
   c.from('patchie_inventory_bom').select('*').order('design_sku'),
   c.from('patchie_finance_component_costs').select('*').order('sku'),
   c.from('products').select('id,price'),
-  c.from('patches').select('id,price')
- ]);for(const x of [entries,inventory,boms,costRows,products,patches])if(x.error)throw x.error;
-  setRows(entries.data||[]);setItems(inventory.data||[]);setBom(boms.data||[]);setCosts(costRows.data||[]);setCatalogPrices(Object.fromEntries([...(products.data||[]),...(patches.data||[])].map(x=>[String(x.id),Number(x.price)||0])))
+  c.from('patches').select('id,price'),
+  c.from('patchie_inventory_items').select('sku,source_product_id')
+ ]);for(const x of [entries,inventory,boms,costRows,products,patches,sourceRows])if(x.error)throw x.error;
+  setRows(entries.data||[]);setItems(inventory.data||[]);setBom(boms.data||[]);setCosts(costRows.data||[]);setCatalogPrices(Object.fromEntries([...(products.data||[]),...(patches.data||[])].map(x=>[String(x.id),Number(x.price)||0])));setSourceIds(Object.fromEntries((sourceRows.data||[]).map(x=>[x.sku,x.source_product_id])))
  }
  useEffect(()=>{let alive=true;(async()=>{const c=createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);const {data:{user}}=await c.auth.getUser();if(!user)throw Error('Cần đăng nhập tài khoản quản trị.');if(!await rpc(c,'is_patchie_admin'))throw Error('Tài khoản không có quyền PATCHIE OS.');await load(c);if(alive){setDb(c);setState('ready')}})().catch(e=>{if(alive)setState(e.message)});return()=>{alive=false}},[]);
  const start=dateStart(period);
  const visible=useMemo(()=>rows.filter(r=>r.entry_type==='payout'&&r.settlement_status==='received'?(!start||r.received_date>=start):(!start||r.transaction_date>=start)),[rows,start]);
  const totals=useMemo(()=>{let revenue=0,out=0,pending=0;for(const r of visible){if(r.entry_type==='payout'&&r.settlement_status==='received')revenue+=Number(r.amount_vnd)||0;else if(r.entry_type==='payout'&&r.settlement_status==='pending')pending+=Number(r.amount_vnd)||0;else if(r.entry_type==='expense'||r.entry_type==='refund')out+=Number(r.amount_vnd)||0;else if(r.entry_type==='other_income')revenue+=Number(r.amount_vnd)||0}return{revenue,out,net:revenue-out,pending}},[visible]);
  const costsBySku=useMemo(()=>Object.fromEntries(costs.map(c=>[c.sku,Number(c.unit_cost_vnd)])),[costs]);
- const designs=useMemo(()=>{const map=new Map();for(const b of bom){let x=map.get(b.design_sku)||{name:b.design_sku,cost:0,webPrice:0,missingCost:[],missingPrice:[]};const qty=Number(b.quantity)||0;const item=items.find(i=>i.sku===b.component_sku);const price=item?catalogPrices[String(item.source_product_id)]:undefined;if(costsBySku[b.component_sku]===undefined)x.missingCost.push(b.component_sku);else x.cost+=costsBySku[b.component_sku]*qty;if(price===undefined||price<=0)x.missingPrice.push(b.component_sku);else x.webPrice+=price*qty;map.set(b.design_sku,x)}return [...map.values()]},[bom,costsBySku,items,catalogPrices]);
+ const designs=useMemo(()=>{const map=new Map();for(const b of bom){let x=map.get(b.design_sku)||{name:b.design_sku,cost:0,webPrice:0,missingCost:[],missingPrice:[]};const qty=Number(b.quantity)||0;const item=items.find(i=>i.sku===b.component_sku);const sourceId=sourceIds[b.component_sku];const price=sourceId?catalogPrices[String(sourceId)]:undefined;if(costsBySku[b.component_sku]===undefined)x.missingCost.push(b.component_sku);else x.cost+=costsBySku[b.component_sku]*qty;if(price===undefined||price<=0)x.missingPrice.push(b.component_sku);else x.webPrice+=price*qty;map.set(b.design_sku,x)}return [...map.values()]},[bom,costsBySku,items,catalogPrices,sourceIds]);
  const filteredCosts=useMemo(()=>costs.filter(c=>{const item=items.find(i=>i.sku===c.sku);const isPatch=item?.item_category==='Patch';return(costFilter==='all'||(costFilter==='patch'&&isPatch)||(costFilter==='base'&&!isPatch))&&(c.sku+' '+(item?.item_name||'')+' '+(c.note||'')).toLowerCase().includes(costSearch.toLowerCase())}),[costs,items,costFilter,costSearch]);
  const filteredDesigns=useMemo(()=>designs.filter(d=>d.name.toLowerCase().includes(designSearch.toLowerCase())),[designs,designSearch]);
  const readyDesignCount=designs.filter(d=>d.missingCost.length===0&&d.missingPrice.length===0).length;
