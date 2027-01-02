@@ -17,3 +17,5 @@
 .sf-related button{border:0;border-radius:13px;background:transparent;padding:4px;box-shadow:none}
 .sf-related .sf-loading-image{border-radius:12px;background:#f6f2f7}
 @media(max-width:800px){.sf-card{border-radius:17px;padding-bottom:13px}.sf-card-caption{padding:0 11px}.sf-card h2{font-size:14px;margin:11px 0 3px}.sf-card>small{padding:0 11px}.sf-patch-list{max-height:27dvh;padding-bottom:18px}.sf-detail-actions{bottom:-16px;padding:12px 0 max(14px,env(safe-area-inset-bottom));gap:9px}.sf-detail-actions>*{min-height:44px;padding:10px 8px;font-size:12px}}
+
+.sf-detail-actions .sf-action-group{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:5px}.sf-action-group>small{display:block;color:#766d7d;font-size:11px;line-height:1.35;text-align:center}.sf-custom{display:inline-flex;align-items:center;border:1px solid #b9a3c9;border-radius:18px;padding:15px 24px;background:#f0e8f6;color:#59406e;text-decoration:none;font-weight:800;cursor:pointer}@media(max-width:800px){.sf-detail-actions .sf-action-group{min-width:calc(50% - 5px)}.sf-action-group>small{font-size:10px}.sf-custom{justify-content:center;padding:13px 8px;font-size:12px}}
