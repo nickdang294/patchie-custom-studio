@@ -31,7 +31,7 @@ export default function BestsellerPopup({onCustom,onClose}) {
       <div className="bestseller-grid">{data.items.map(design=><article className="bestseller-card" key={design.id}>
         <div className="bestseller-image"><img src={design.thumbnail_url} width="420" height="420" alt={design.name} decoding="async" fetchPriority="low"/></div>
         <h3>{design.name}</h3>
-        <div className="bestseller-action-group"><button type="button" className="bestseller-custom" onClick={()=>{if(onCustom(design)===false)setError('Mẫu vừa thay đổi. Bạn tải lại trang để cập nhật nha.');}}>✦ Tùy chỉnh mẫu</button><small className="bestseller-action-note">Giữ mẫu gốc, đổi patch và bố cục theo gu bạn.</small></div>
+        <div className="bestseller-action-group"><button type="button" className="bestseller-custom" onClick={()=>{if(onCustom(design)===false)setError('Mẫu vừa thay đổi. Bạn tải lại trang để cập nhật nha.');}}>✦ Custom từ mẫu này</button><small className="bestseller-action-note">Giữ mẫu gốc, đổi patch và bố cục theo gu bạn.</small></div>
         <ShopeeLink className="bestseller-shop" url={design.shopee_url} id={design.id} location="bestsellers">Đặt mẫu này</ShopeeLink><small className="bestseller-action-note">Thanh toán an toàn qua Shopee của PATCHIE</small>
       </article>)}</div>
       {error&&<p role="status">{error}</p>}<button type="button" className="bestseller-skip" onClick={()=>dismiss('skip_to_workshop')}>Tự phối theo gu của tui →</button>
